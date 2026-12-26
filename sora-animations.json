@@ -62,10 +62,10 @@
               "deltaRotation": -6
             },
             "upper_arm_r": {
-              "deltaRotation": 88
+              "deltaRotation": 72
             },
             "forearm_r": {
-              "deltaRotation": 55
+              "deltaRotation": 48
             },
             "hand_r": {
               "deltaRotation": 14
@@ -96,10 +96,10 @@
               "deltaRotation": -8
             },
             "upper_arm_r": {
-              "deltaRotation": 96
+              "deltaRotation": 78
             },
             "forearm_r": {
-              "deltaRotation": 28
+              "deltaRotation": 20
             },
             "hand_r": {
               "deltaRotation": -14
@@ -124,10 +124,10 @@
               "deltaRotation": -6
             },
             "upper_arm_r": {
-              "deltaRotation": 88
+              "deltaRotation": 72
             },
             "forearm_r": {
-              "deltaRotation": 58
+              "deltaRotation": 50
             },
             "hand_r": {
               "deltaRotation": 16
@@ -152,10 +152,10 @@
               "deltaRotation": -4
             },
             "upper_arm_r": {
-              "deltaRotation": 94
+              "deltaRotation": 76
             },
             "forearm_r": {
-              "deltaRotation": 30
+              "deltaRotation": 22
             },
             "hand_r": {
               "deltaRotation": -12

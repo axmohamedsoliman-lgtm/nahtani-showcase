@@ -110,11 +110,11 @@
       "parent": "hip_l",
       "type": "RoundedSegment",
       "end": [
-        -25,
-        -110
+        -24,
+        -112
       ],
-      "thickness": 37,
-      "curve": -4,
+      "thickness": 33,
+      "curve": -3,
       "color": "#FDE4E6",
       "gradientColor": "#F5C4CF",
       "useOutline": true,
@@ -130,7 +130,7 @@
         -23,
         -228
       ],
-      "thickness": 23,
+      "thickness": 24,
       "curve": 2,
       "color": "#FDE4E6",
       "useOutline": false,
@@ -143,7 +143,7 @@
       "type": "Segment",
       "end": [
         -24,
-        -148
+        -142
       ],
       "thickness": 0,
       "useOutline": false,
@@ -159,7 +159,7 @@
         -23,
         -228
       ],
-      "thickness": 22,
+      "thickness": 23,
       "color": "#262038",
       "immuneToOutline": true,
       "useOutline": false,
@@ -200,11 +200,11 @@
       "parent": "hip_r",
       "type": "RoundedSegment",
       "end": [
-        25,
-        -110
+        24,
+        -112
       ],
-      "thickness": 37,
-      "curve": 4,
+      "thickness": 33,
+      "curve": 3,
       "color": "#FDE4E6",
       "gradientColor": "#F5C4CF",
       "useOutline": true,
@@ -220,7 +220,7 @@
         23,
         -228
       ],
-      "thickness": 23,
+      "thickness": 24,
       "curve": -2,
       "color": "#FDE4E6",
       "useOutline": false,
@@ -233,7 +233,7 @@
       "type": "Segment",
       "end": [
         24,
-        -148
+        -142
       ],
       "thickness": 0,
       "useOutline": false,
@@ -249,7 +249,7 @@
         23,
         -228
       ],
-      "thickness": 22,
+      "thickness": 23,
       "color": "#262038",
       "immuneToOutline": true,
       "useOutline": false,
@@ -291,8 +291,8 @@
       "parent": "chest",
       "type": "Segment",
       "end": [
-        -11,
-        108
+        -12,
+        104
       ],
       "thickness": 0,
       "useOutline": false,
@@ -305,12 +305,14 @@
       "parent": "bust_l_a",
       "type": "Ellipse",
       "end": [
-        -11,
+        -12,
         114
       ],
-      "thickness": 16,
-      "color": "#EAE1F4",
-      "opacity": 0.45,
+      "thickness": 22,
+      "color": "#FFFFFF",
+      "gradientColor": "#DFD2EE",
+      "gradientMode": "Radial",
+      "opacity": 0.78,
       "immuneToOutline": true,
       "useOutline": false,
       "isStatic": true,
@@ -322,8 +324,8 @@
       "parent": "chest",
       "type": "Segment",
       "end": [
-        11,
-        108
+        12,
+        104
       ],
       "thickness": 0,
       "useOutline": false,
@@ -336,12 +338,14 @@
       "parent": "bust_r_a",
       "type": "Ellipse",
       "end": [
-        11,
+        12,
         114
       ],
-      "thickness": 16,
-      "color": "#EAE1F4",
-      "opacity": 0.45,
+      "thickness": 22,
+      "color": "#FFFFFF",
+      "gradientColor": "#DFD2EE",
+      "gradientMode": "Radial",
+      "opacity": 0.78,
       "immuneToOutline": true,
       "useOutline": false,
       "isStatic": true,
@@ -506,7 +510,7 @@
       "thickness": 0,
       "isStatic": true,
       "useOutline": false,
-      "drawOrder": 32
+      "drawOrder": 79
     },
     {
       "id": "upper_arm_r",
@@ -521,7 +525,7 @@
       "color": "#FDE4E6",
       "useOutline": true,
       "outlineThickness": 2,
-      "drawOrder": 33
+      "drawOrder": 80
     },
     {
       "id": "forearm_r",
@@ -535,7 +539,7 @@
       "thickness": 13,
       "color": "#FDE4E6",
       "useOutline": false,
-      "drawOrder": 34
+      "drawOrder": 81
     },
     {
       "id": "cuff_r_a",
@@ -549,7 +553,7 @@
       "thickness": 0,
       "useOutline": false,
       "isStatic": true,
-      "drawOrder": 35
+      "drawOrder": 82
     },
     {
       "id": "cuff_r",
@@ -565,7 +569,7 @@
       "immuneToOutline": true,
       "useOutline": false,
       "isStatic": true,
-      "drawOrder": 35
+      "drawOrder": 82
     },
     {
       "id": "hand_r",
@@ -579,7 +583,7 @@
       "thickness": 12,
       "color": "#FDE4E6",
       "useOutline": false,
-      "drawOrder": 36
+      "drawOrder": 83
     },
     {
       "id": "head_group",
@@ -1784,17 +1788,17 @@
       "id": "chest_bounce",
       "start": [
         0,
-        114
+        118
       ],
       "end": [
         0,
-        98
+        96
       ],
-      "influence": 40,
-      "coneRatio": 0.65,
-      "stiffness": 175,
-      "damping": 9,
-      "maxDeform": 14,
+      "influence": 58,
+      "coneRatio": 0.72,
+      "stiffness": 110,
+      "damping": 4.5,
+      "maxDeform": 28,
       "mode": 0,
       "targets": [
         "bust_l",
@@ -1805,17 +1809,17 @@
       "id": "booty_bounce",
       "start": [
         0,
-        18
+        22
       ],
       "end": [
         0,
-        2
+        0
       ],
-      "influence": 42,
-      "coneRatio": 0.65,
-      "stiffness": 160,
-      "damping": 9.5,
-      "maxDeform": 16,
+      "influence": 56,
+      "coneRatio": 0.72,
+      "stiffness": 105,
+      "damping": 5,
+      "maxDeform": 26,
       "mode": 0,
       "targets": [
         "booty_l",
