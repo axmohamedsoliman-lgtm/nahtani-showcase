@@ -261,9 +261,9 @@
       canvas.classList.add('grabbing');
       eng.anim_pause?.();
       eng.set_runtime_mode?.(true);
-      eng.anim_set_inverse_kinematics_enabled?.(true);
+      eng.anim_set_inverse_kinematics_enabled?.(false);
       eng.anim_start_pose?.(hitId);
-      statusEl.textContent = 'Interactive IK Drag — Release to spring back';
+      statusEl.textContent = 'Interactive Drag — Release to spring back';
     });
 
     canvas.addEventListener('pointermove', (e) => {
@@ -300,7 +300,7 @@
       resize();
 
       const eng = player.getRawEngine();
-      metricsEl.textContent = `Bones: ${eng.get_bone_count()} | Drag any bone to test IK + Physics`;
+      metricsEl.textContent = `Bones: ${eng.get_bone_count()} | Grab & drag any bone to test FK + Physics`;
 
       playHi();
 
