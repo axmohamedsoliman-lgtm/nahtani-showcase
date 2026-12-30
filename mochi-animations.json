@@ -1,0 +1,283 @@
+{
+  "role": "default",
+  "clips": [
+    {
+      "id": "hi",
+      "name": "hi",
+      "durationMs": 2200,
+      "fps": 60,
+      "loop": false,
+      "smoothLoop": false,
+      "physicsEnabled": true,
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": 0
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": 0
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": 0
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 1
+            },
+            "b_1a2c356f17f_12": {
+              "deltaRotation": 0
+            },
+            "b_1a2c35a14a2_17": {
+              "deltaRotation": 0
+            }
+          }
+        },
+        {
+          "timeMs": 360,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": 48
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": 10
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": -6
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 0.85
+            },
+            "b_1a2c356f17f_12": {
+              "deltaRotation": -3
+            },
+            "b_1a2c35a14a2_17": {
+              "deltaRotation": 3
+            }
+          }
+        },
+        {
+          "timeMs": 680,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": 66
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": 12
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": -8
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 0.78
+            }
+          }
+        },
+        {
+          "timeMs": 1000,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": 36
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": 8
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": -5
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 0.82
+            }
+          }
+        },
+        {
+          "timeMs": 1320,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": 64
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": 11
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": -7
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 0.8
+            }
+          }
+        },
+        {
+          "timeMs": 1640,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": 42
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": 6
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": -4
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 0.92
+            }
+          }
+        },
+        {
+          "timeMs": 2200,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": 0
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": 0
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": 0
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 1
+            },
+            "b_1a2c356f17f_12": {
+              "deltaRotation": 0
+            },
+            "b_1a2c35a14a2_17": {
+              "deltaRotation": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "idle",
+      "name": "idle",
+      "durationMs": 2600,
+      "fps": 60,
+      "loop": true,
+      "smoothLoop": true,
+      "physicsEnabled": true,
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": -3
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": 3
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": -2.5
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 1
+            },
+            "b_1a2c356f17f_12": {
+              "deltaRotation": -1.5
+            },
+            "b_1a2c35a14a2_17": {
+              "deltaRotation": 1.5
+            }
+          }
+        },
+        {
+          "timeMs": 650,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": 4
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": -4
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": 1.5
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 1
+            }
+          }
+        },
+        {
+          "timeMs": 1250,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": 6
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": -6
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": 2.8
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 0.96
+            },
+            "b_1a2c356f17f_12": {
+              "deltaRotation": 1.5
+            },
+            "b_1a2c35a14a2_17": {
+              "deltaRotation": -1.5
+            }
+          }
+        },
+        {
+          "timeMs": 1400,
+          "bones": {
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 0.12
+            }
+          }
+        },
+        {
+          "timeMs": 1560,
+          "bones": {
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 1
+            }
+          }
+        },
+        {
+          "timeMs": 2050,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": -1
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": 1
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": -1.5
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 1
+            }
+          }
+        },
+        {
+          "timeMs": 2600,
+          "bones": {
+            "b_1a2c8231aac_35": {
+              "deltaRotation": -3
+            },
+            "b_1a2c8266ce0_40": {
+              "deltaRotation": 3
+            },
+            "b_1a2c816f5c4_24": {
+              "deltaRotation": -2.5
+            },
+            "b_1a2c830c5c4_55": {
+              "lengthScale": 1
+            },
+            "b_1a2c356f17f_12": {
+              "deltaRotation": -1.5
+            },
+            "b_1a2c35a14a2_17": {
+              "deltaRotation": 1.5
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
