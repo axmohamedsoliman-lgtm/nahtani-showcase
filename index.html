@@ -28,6 +28,7 @@
       color: var(--text-primary);
       font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
     body {
       display: grid;
@@ -48,14 +49,14 @@
       width: 1px;
       height: 18px;
       background: var(--border-light);
-      margin: 0 4px;
+      margin: 0 3px;
     }
     button {
       background: var(--bg-elevated);
       color: var(--text-tertiary);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 6px 12px;
+      padding: 6px 11px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
@@ -84,9 +85,33 @@
       height: 100%;
       display: block;
       touch-action: none;
-      cursor: grab;
+      cursor: default;
     }
-    #stage.grabbing { cursor: grabbing; }
+    .zoom-pill {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      background: rgba(20, 22, 30, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+    .zoom-pill button {
+      padding: 4px 9px;
+      min-width: 28px;
+    }
+    .zoom-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      min-width: 40px;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -96,15 +121,27 @@
     <div class="sep"></div>
     <button id="btn-hi" class="active">Wave "Hi!"</button>
     <button id="btn-idle">Idle</button>
+    <button id="btn-test">Test Mode</button>
+    <div class="sep"></div>
     <button id="btn-gizmos">Skeleton</button>
   </div>
 
   <div class="stage-wrap">
     <canvas id="stage"></canvas>
+    <div class="zoom-pill">
+      <button id="btn-zoom-out" title="Zoom out">-</button>
+      <span class="zoom-label" id="zoom-label">100%</span>
+      <button id="btn-zoom-in" title="Zoom in">+</button>
+      <button id="btn-zoom-reset" title="Reset view">Reset</button>
+    </div>
   </div>
 
   <script type="module">
     import { NahtaniPlayer } from './runtime/NahtaniPlayer.js';
+
+    const PROPS_STRIDE = 26;
+    const FLAG_IS_STATIC = 5;
+    const UNLOCKED = 0xFFFFFFFF;
 
     const canvas = document.getElementById('stage');
     const wrap = canvas.parentElement;
@@ -112,47 +149,186 @@
     const btnMochiAi = document.getElementById('btn-mochi-ai');
     const btnHi = document.getElementById('btn-hi');
     const btnIdle = document.getElementById('btn-idle');
+    const btnTest = document.getElementById('btn-test');
     const btnGizmos = document.getElementById('btn-gizmos');
+    const zoomLabel = document.getElementById('zoom-label');
 
     let showGizmos = false;
     let player = null;
-    let currentClip = 'hi';
+    let mode = 'hi'; // 'hi' | 'idle' | 'test'
     let hiElapsedMs = 0;
-    let currentZoom = 0.65;
-    let grabbedBoneId = null;
+
+    let baseZoom = 0.65;
+    let zoom = 0.65;
+    let offsetX = 0;
+    let offsetY = 0;
+    let hasCustomCamera = false;
+
+    // Cached bone metadata from Rust
+    let boneMeta = new Map();
+    let restPoseById = new Map();
+
+    // Drag & smooth return state
+    let grabbedJoint = null; // { id, isRoot, isNoodle, isFlexible, parentId, restAngle, restLen, curAngle, curLen }
+    let returningJoint = null; // { id, isNoodle, fromAngle, toAngle, fromLen, toLen, elapsed, duration, resumeMode }
+    let isPanning = false;
+    let panStartX = 0;
+    let panStartY = 0;
+    const activePointers = new Map();
+    let lastPinchDist = null;
+    let lastPinchCenter = null;
+
+    function syncCamera() {
+      if (!player) return;
+      player.setZoom(zoom);
+      player.setOffset(offsetX, offsetY);
+      zoomLabel.textContent = `${Math.round((zoom / baseZoom) * 100)}%`;
+    }
+
+    function applyZoom(scaleFactor, screenX, screenY) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const wx = (screenX - (w * 0.5 + offsetX)) / zoom;
+      const wy = ((h * 0.5 + offsetY) - screenY) / zoom;
+      const nextZoom = Math.max(0.18, Math.min(4.5, zoom * scaleFactor));
+      offsetX = screenX - w * 0.5 - wx * nextZoom;
+      offsetY = screenY - h * 0.5 + wy * nextZoom;
+      zoom = nextZoom;
+      hasCustomCamera = true;
+      syncCamera();
+    }
 
     function screenToWorldYUp(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       const sx = clientX - rect.left;
       const sy = clientY - rect.top;
-      const cx = canvas.width * 0.5;
-      const cy = canvas.height * 0.5;
       return {
-        x: (sx - cx) / currentZoom,
-        y: (cy - sy) / currentZoom,
+        x: (sx - (canvas.width * 0.5 + offsetX)) / zoom,
+        y: ((canvas.height * 0.5 + offsetY) - sy) / zoom,
       };
     }
 
-    function hitTestBone(wx, wy) {
+    function refreshBoneMetadata() {
+      boneMeta.clear();
+      restPoseById.clear();
       const eng = player?.getRawEngine();
-      if (!eng?.get_all_transforms) return null;
-      const raw = eng.get_all_transforms();
-      if (!raw) return null;
-      let bestId = null;
-      let bestDist = 42 / Math.max(0.35, currentZoom);
+      if (!eng) return;
+
+      const flexIds = new Set(Array.from(eng.editor_get_flexible_bone_ids?.() ?? []));
+      const props = eng.editor_get_all_bone_properties?.();
+      if (!props) return;
+      const u32 = new Uint32Array(props.buffer, props.byteOffset, props.byteLength / 4);
+      const count = Math.floor(props.length / PROPS_STRIDE);
+
+      for (let i = 0; i < count; i++) {
+        const o = i * PROPS_STRIDE;
+        const id = u32[o] >>> 0;
+        const length = props[o + 1];
+        const localAngle = props[o + 3];
+        const flags = u32[o + 23];
+        const lockedTo = u32[o + 24] >>> 0;
+        const parentRaw = u32[o + 25] >>> 0;
+        const parentId = parentRaw === UNLOCKED ? 0 : parentRaw;
+        const isStatic = (flags & (1 << FLAG_IS_STATIC)) !== 0;
+
+        boneMeta.set(id, {
+          id,
+          length,
+          localAngle,
+          isStatic,
+          isLocked: lockedTo !== UNLOCKED,
+          isFlexible: flexIds.has(id),
+          parentId,
+        });
+        restPoseById.set(id, { angle: localAngle, length });
+      }
+    }
+
+    function readTransformMap() {
+      const eng = player?.getRawEngine();
+      const raw = eng?.get_all_transforms?.();
+      const map = new Map();
+      if (!raw) return map;
       for (let i = 0; i < raw.length; i += 7) {
         const id = raw[i] >>> 0;
-        const isStatic = eng.editor_get_bone_is_static?.(id);
-        if (id !== 0 && isStatic) continue;
-        const ex = raw[i + 3];
-        const ey = raw[i + 4];
-        const d = Math.hypot(wx - ex, wy - ey);
+        map.set(id, {
+          id,
+          startX: raw[i + 1],
+          startY: raw[i + 2],
+          endX: raw[i + 3],
+          endY: raw[i + 4],
+          accAngle: raw[i + 5],
+        });
+      }
+      return map;
+    }
+
+    function hitTestNonStaticJoint(wx, wy) {
+      const eng = player?.getRawEngine();
+      if (!eng) return null;
+      const xfMap = readTransformMap();
+      let best = null;
+      let bestDist = 30 / Math.max(0.35, zoom);
+
+      for (const [id, xf] of xfMap) {
+        if (id === 0) {
+          const d = Math.hypot(wx - xf.startX, wy - xf.startY);
+          if (d < bestDist) {
+            bestDist = d;
+            best = { id: 0, isRoot: true, isNoodle: false, isFlexible: false, parentId: 0 };
+          }
+          continue;
+        }
+        const meta = boneMeta.get(id);
+        // Never allow static bones, locked bridges, or zero-length anchors to be grabbed.
+        if (!meta || meta.isStatic || meta.isLocked || meta.length <= 0.001) continue;
+
+        const d = Math.hypot(wx - xf.endX, wy - xf.endY);
         if (d < bestDist) {
           bestDist = d;
-          bestId = id;
+          best = {
+            id,
+            isRoot: false,
+            isNoodle: !!(eng.editor_has_noodle_physics?.(id)),
+            isFlexible: meta.isFlexible,
+            parentId: meta.parentId,
+          };
         }
       }
-      return bestId;
+      return best;
+    }
+
+    function poseJointToWorld(joint, wx, wy) {
+      const eng = player?.getRawEngine();
+      if (!eng || !joint) return;
+
+      if (joint.isRoot) {
+        eng.set_root_position?.(wx, wy);
+        return;
+      }
+
+      if (joint.isNoodle && eng.editor_drag_noodle_tip) {
+        eng.editor_drag_noodle_tip(joint.id, wx, wy);
+        return;
+      }
+
+      const xfMap = readTransformMap();
+      const xf = xfMap.get(joint.id);
+      if (!xf) return;
+      const parentXf = xfMap.get(joint.parentId);
+      const parentAccum = parentXf ? parentXf.accAngle : 0;
+
+      const worldAngleUp = Math.atan2(wy - xf.startY, wx - xf.startX) * (180 / Math.PI);
+      const localAngle = worldAngleUp - parentAccum;
+      joint.curAngle = localAngle;
+
+      if (joint.isFlexible && eng.apply_pose_with_lengths) {
+        const len = Math.max(4, Math.hypot(wx - xf.startX, wy - xf.startY));
+        joint.curLen = len;
+        eng.apply_pose_with_lengths(new Float32Array([joint.id, localAngle, len]));
+      } else {
+        eng.apply_pose_flat?.(new Float32Array([joint.id, localAngle]));
+      }
     }
 
     function resize() {
@@ -162,27 +338,57 @@
       if (player) {
         player.resize(canvas.width, canvas.height);
         const fitZoom = Math.min(canvas.width / 880, canvas.height / 1180);
-        currentZoom = Math.max(0.32, Math.min(1.1, fitZoom));
-        player.setZoom(currentZoom);
-        player.setOffset(0, 0);
+        baseZoom = Math.max(0.32, Math.min(1.1, fitZoom));
+        if (!hasCustomCamera) {
+          zoom = baseZoom;
+          offsetX = 0;
+          offsetY = 0;
+        }
+        syncCamera();
       }
+    }
+
+    function updateModeButtons() {
+      btnHi.classList.toggle('active', mode === 'hi');
+      btnIdle.classList.toggle('active', mode === 'idle');
+      btnTest.classList.toggle('active', mode === 'test');
     }
 
     function playHi() {
       if (!player) return;
-      currentClip = 'hi';
+      returningJoint = null;
+      mode = 'hi';
       hiElapsedMs = 0;
       player.play('hi', false);
-      btnHi.classList.add('active');
-      btnIdle.classList.remove('active');
+      updateModeButtons();
     }
 
     function playIdle() {
       if (!player) return;
-      currentClip = 'idle';
+      returningJoint = null;
+      mode = 'idle';
       player.play('idle', true);
-      btnIdle.classList.add('active');
-      btnHi.classList.remove('active');
+      updateModeButtons();
+    }
+
+    function enterTestMode() {
+      if (!player) return;
+      returningJoint = null;
+      mode = 'test';
+      const eng = player.getRawEngine();
+      eng.anim_pause?.();
+      // Reset back to authored rest pose while keeping Verlet physics alive
+      const posePairs = [];
+      const flexTriples = [];
+      for (const [id, meta] of boneMeta) {
+        if (meta.isStatic) continue;
+        if (meta.isFlexible) flexTriples.push(id, meta.localAngle, meta.length);
+        else posePairs.push(id, meta.localAngle);
+      }
+      if (posePairs.length) eng.apply_pose_flat?.(new Float32Array(posePairs));
+      if (flexTriples.length) eng.apply_pose_with_lengths?.(new Float32Array(flexTriples));
+      eng.editor_set_test_mode?.(true);
+      updateModeButtons();
     }
 
     async function loadCharacter(which) {
@@ -191,6 +397,11 @@
       btnMochiAi.classList.toggle('active', which === 'mochi-ai');
       await player.loadBundle(which === 'mochi-ai' ? './mochi-ai.naht' : './mochi.naht');
       await player.loadAnimations('./mochi.nahta');
+      const eng = player.getRawEngine();
+      eng.set_runtime_mode?.(true);
+      eng.editor_set_test_mode?.(true);
+      refreshBoneMetadata();
+      hasCustomCamera = false;
       resize();
       playHi();
     }
@@ -199,48 +410,191 @@
     btnMochiAi.addEventListener('click', () => loadCharacter('mochi-ai'));
     btnHi.addEventListener('click', playHi);
     btnIdle.addEventListener('click', playIdle);
+    btnTest.addEventListener('click', enterTestMode);
     btnGizmos.addEventListener('click', () => {
       showGizmos = !showGizmos;
       btnGizmos.classList.toggle('active', showGizmos);
     });
 
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      applyZoom(1.25, canvas.width * 0.5, canvas.height * 0.5);
+    });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      applyZoom(0.8, canvas.width * 0.5, canvas.height * 0.5);
+    });
+    document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+      hasCustomCamera = false;
+      zoom = baseZoom;
+      offsetX = 0;
+      offsetY = 0;
+      syncCamera();
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const factor = Math.exp(-e.deltaY * 0.0015);
+      applyZoom(factor, sx, sy);
+    }, { passive: false });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
     canvas.addEventListener('pointerdown', (e) => {
       if (!player) return;
-      const eng = player.getRawEngine();
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      activePointers.set(e.pointerId, { x: sx, y: sy });
+
+      if (activePointers.size >= 2) {
+        if (grabbedJoint) releaseGrab(e, true);
+        isPanning = false;
+        const pts = [...activePointers.values()];
+        lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        lastPinchCenter = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+        return;
+      }
+
+      const wantsPan = e.button === 1 || e.button === 2;
       const w = screenToWorldYUp(e.clientX, e.clientY);
-      const hitId = hitTestBone(w.x, w.y);
-      if (hitId === null) return;
-      grabbedBoneId = hitId;
+      const hit = wantsPan ? null : hitTestNonStaticJoint(w.x, w.y);
+
+      if (hit) {
+        const eng = player.getRawEngine();
+        returningJoint = null;
+        const xfMap = readTransformMap();
+        const xf = xfMap.get(hit.id);
+        const parentXf = xfMap.get(hit.parentId);
+        const curAngle = xf ? (xf.accAngle - (parentXf ? parentXf.accAngle : 0)) : 0;
+        const rest = restPoseById.get(hit.id) || { angle: curAngle, length: 0 };
+
+        grabbedJoint = {
+          ...hit,
+          curAngle,
+          curLen: xf ? Math.hypot(xf.endX - xf.startX, xf.endY - xf.startY) : rest.length,
+          restAngle: rest.angle,
+          restLen: rest.length,
+        };
+        canvas.setPointerCapture(e.pointerId);
+        canvas.style.cursor = 'grabbing';
+        eng.anim_pause?.();
+        eng.editor_set_test_mode?.(true);
+        return;
+      }
+
+      isPanning = true;
+      panStartX = sx - offsetX;
+      panStartY = sy - offsetY;
       canvas.setPointerCapture(e.pointerId);
-      canvas.classList.add('grabbing');
-      eng.anim_pause?.();
-      eng.set_runtime_mode?.(true);
-      eng.anim_set_inverse_kinematics_enabled?.(false);
-      eng.anim_start_pose?.(hitId);
+      canvas.style.cursor = 'grabbing';
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      if (grabbedBoneId === null || !player) return;
-      const eng = player.getRawEngine();
-      const w = screenToWorldYUp(e.clientX, e.clientY);
-      if (grabbedBoneId === 0) {
-        eng.set_root_position?.(w.x, w.y);
-      } else {
-        eng.anim_pose_joint?.(grabbedBoneId, w.x, w.y, false);
+      if (!player) return;
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: sx, y: sy });
       }
+
+      if (activePointers.size >= 2) {
+        const pts = [...activePointers.values()];
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const center = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+        if (lastPinchCenter) {
+          offsetX += center.x - lastPinchCenter.x;
+          offsetY += center.y - lastPinchCenter.y;
+          hasCustomCamera = true;
+        }
+        if (lastPinchDist > 0) {
+          applyZoom(dist / lastPinchDist, center.x, center.y);
+        } else {
+          syncCamera();
+        }
+        lastPinchDist = dist;
+        lastPinchCenter = center;
+        return;
+      }
+
+      if (grabbedJoint) {
+        const w = screenToWorldYUp(e.clientX, e.clientY);
+        poseJointToWorld(grabbedJoint, w.x, w.y);
+        return;
+      }
+
+      if (isPanning) {
+        offsetX = sx - panStartX;
+        offsetY = sy - panStartY;
+        hasCustomCamera = true;
+        syncCamera();
+        return;
+      }
+
+      const w = screenToWorldYUp(e.clientX, e.clientY);
+      canvas.style.cursor = hitTestNonStaticJoint(w.x, w.y) ? 'grab' : 'default';
     });
 
-    function releaseGrab(e) {
-      if (grabbedBoneId === null || !player) return;
+    function shortestAngleDelta(fromDeg, toDeg) {
+      let d = ((toDeg - fromDeg + 540) % 360) - 180;
+      return d;
+    }
+
+    function releaseGrab(e, silent = false) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) {
+        lastPinchDist = null;
+        lastPinchCenter = null;
+      }
+      if (isPanning) {
+        isPanning = false;
+        canvas.style.cursor = 'default';
+      }
+      if (!grabbedJoint || !player) return;
+
       const eng = player.getRawEngine();
       try { canvas.releasePointerCapture(e.pointerId); } catch {}
-      canvas.classList.remove('grabbing');
-      eng.anim_end_pose?.();
-      grabbedBoneId = null;
-      playIdle();
+      canvas.style.cursor = 'default';
+
+      const released = grabbedJoint;
+      grabbedJoint = null;
+
+      if (released.isNoodle && eng.editor_release_noodle_drag) {
+        // Real Verlet spring-back release, identical to Character Creator Test Mode
+        eng.editor_release_noodle_drag(released.id);
+        if (!silent && mode !== 'test') {
+          returningJoint = {
+            id: released.id,
+            isNoodle: true,
+            elapsed: 0,
+            duration: 550,
+            resumeMode: mode,
+          };
+        }
+        return;
+      }
+
+      if (!silent && mode !== 'test' && !released.isRoot) {
+        // Smooth physical-feeling ease-back to authored pose before resuming animation
+        returningJoint = {
+          id: released.id,
+          isNoodle: false,
+          isFlexible: released.isFlexible,
+          fromAngle: released.curAngle,
+          toAngle: released.restAngle,
+          fromLen: released.curLen,
+          toLen: released.restLen,
+          elapsed: 0,
+          duration: 380,
+          resumeMode: mode,
+        };
+      }
     }
-    canvas.addEventListener('pointerup', releaseGrab);
-    canvas.addEventListener('pointercancel', releaseGrab);
+
+    canvas.addEventListener('pointerup', (e) => releaseGrab(e, false));
+    canvas.addEventListener('pointercancel', (e) => releaseGrab(e, false));
     window.addEventListener('resize', resize);
 
     async function boot() {
@@ -253,22 +607,49 @@
       function frame(now) {
         const dt = Math.min(50, Math.max(1, now - last));
         last = now;
+        const eng = player.getRawEngine();
 
-        if (grabbedBoneId === null) {
-          if (currentClip === 'hi') {
+        if (grabbedJoint) {
+          eng.tick?.(dt);
+        } else if (returningJoint) {
+          returningJoint.elapsed += dt;
+          const p = Math.min(1, returningJoint.elapsed / returningJoint.duration);
+          const ease = 1 - Math.pow(1 - p, 3);
+          if (!returningJoint.isNoodle) {
+            const ang = returningJoint.fromAngle + shortestAngleDelta(returningJoint.fromAngle, returningJoint.toAngle) * ease;
+            if (returningJoint.isFlexible && eng.apply_pose_with_lengths) {
+              const len = returningJoint.fromLen + (returningJoint.toLen - returningJoint.fromLen) * ease;
+              eng.apply_pose_with_lengths(new Float32Array([returningJoint.id, ang, len]));
+            } else {
+              eng.apply_pose_flat?.(new Float32Array([returningJoint.id, ang]));
+            }
+          }
+          eng.tick?.(dt);
+          if (p >= 1) {
+            const resume = returningJoint.resumeMode;
+            returningJoint = null;
+            if (resume === 'hi') {
+              player.play('hi', false);
+            } else if (resume === 'idle') {
+              player.play('idle', true);
+            }
+          }
+        } else if (mode === 'test') {
+          eng.tick?.(dt);
+        } else {
+          if (mode === 'hi') {
             hiElapsedMs += dt;
             if (hiElapsedMs >= 2250) {
               playIdle();
             }
           }
           player.tick(dt);
-        } else {
-          player.getRawEngine().tick?.(dt);
         }
+
         player.renderFrame();
 
-        if (showGizmos) {
-          player.getRawEngine().render_gizmos?.(grabbedBoneId ?? -1, true, false, new Uint32Array(0), false, false);
+        if (showGizmos && eng.render_gizmos) {
+          eng.render_gizmos(grabbedJoint ? grabbedJoint.id : -1, true, false, new Uint32Array(0), false, false);
         }
         requestAnimationFrame(frame);
       }
