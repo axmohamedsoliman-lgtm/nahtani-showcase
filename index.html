@@ -2,73 +2,82 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <link rel="icon" type="image/png" href="./icon.png" />
-  <title>Nahtani — Live Runtime</title>
+  <title>Nahtani</title>
   <style>
     :root {
-      --bg: #0b0e14;
-      --panel: rgba(19, 24, 35, 0.85);
-      --border: #252e40;
-      --text: #eef2ff;
+      --bg-app: #11131a;
+      --bg-panel: #14161e;
+      --bg-elevated: #1c202b;
+      --bg-hover: rgba(129, 216, 208, 0.06);
+      --border: #1e222e;
+      --border-light: #2a3040;
       --accent: #5ce0d3;
-      --pink: #ff5c9e;
+      --accent-dim: rgba(92, 224, 211, 0.12);
+      --text-primary: #f8fafc;
+      --text-tertiary: #94a3b8;
+      --canvas-bg: #0e1017;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 45%, #161d2b 0%, var(--bg) 72%);
-      color: var(--text);
+      background: var(--canvas-bg);
+      color: var(--text-primary);
       font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
-    .bar {
-      position: fixed;
-      top: 16px;
-      left: 50%;
-      transform: translateX(-50%);
+    body {
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+    .topbar {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 8px 12px;
-      border-radius: 12px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(10px);
-      z-index: 10;
-      flex-wrap: wrap;
       justify-content: center;
-      max-width: calc(100vw - 24px);
+      gap: 6px;
+      padding: 8px 12px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      z-index: 10;
     }
     .sep {
       width: 1px;
-      height: 20px;
-      background: var(--border);
-      margin: 0 2px;
+      height: 18px;
+      background: var(--border-light);
+      margin: 0 4px;
     }
     button {
-      background: transparent;
-      color: var(--text);
+      background: var(--bg-elevated);
+      color: var(--text-tertiary);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 13px;
-      font-size: 13px;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       transition: border-color 0.15s, background 0.15s, color 0.15s;
       white-space: nowrap;
     }
-    button:hover { border-color: var(--accent); }
+    button:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-light);
+      color: var(--text-primary);
+    }
     button.active {
-      background: rgba(92, 224, 211, 0.14);
+      background: var(--accent-dim);
       border-color: var(--accent);
       color: var(--accent);
     }
-    button.pink.active {
-      background: rgba(255, 92, 158, 0.14);
-      border-color: var(--pink);
-      color: #ff8ab9;
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--canvas-bg);
     }
     #stage {
       width: 100%;
@@ -81,21 +90,24 @@
   </style>
 </head>
 <body>
-  <div class="bar">
+  <div class="topbar">
     <button id="btn-mochi" class="active">Mochi</button>
     <button id="btn-mochi-ai">Mochi AI</button>
     <div class="sep"></div>
     <button id="btn-hi" class="active">Wave "Hi!"</button>
-    <button id="btn-idle">Idle Loop</button>
-    <button id="btn-gizmos" class="pink">Show Skeleton</button>
+    <button id="btn-idle">Idle</button>
+    <button id="btn-gizmos">Skeleton</button>
   </div>
 
-  <canvas id="stage"></canvas>
+  <div class="stage-wrap">
+    <canvas id="stage"></canvas>
+  </div>
 
   <script type="module">
     import { NahtaniPlayer } from './runtime/NahtaniPlayer.js';
 
     const canvas = document.getElementById('stage');
+    const wrap = canvas.parentElement;
     const btnMochi = document.getElementById('btn-mochi');
     const btnMochiAi = document.getElementById('btn-mochi-ai');
     const btnHi = document.getElementById('btn-hi');
@@ -105,7 +117,6 @@
     let showGizmos = false;
     let player = null;
     let currentClip = 'hi';
-    let currentChar = 'mochi';
     let hiElapsedMs = 0;
     let currentZoom = 0.65;
     let grabbedBoneId = null;
@@ -115,7 +126,7 @@
       const sx = clientX - rect.left;
       const sy = clientY - rect.top;
       const cx = canvas.width * 0.5;
-      const cy = canvas.height * 0.5 + 24 * currentZoom;
+      const cy = canvas.height * 0.5;
       return {
         x: (sx - cx) / currentZoom,
         y: (cy - sy) / currentZoom,
@@ -145,14 +156,15 @@
     }
 
     function resize() {
-      canvas.width = Math.max(320, window.innerWidth);
-      canvas.height = Math.max(320, window.innerHeight);
+      const rect = wrap.getBoundingClientRect();
+      canvas.width = Math.max(300, Math.floor(rect.width));
+      canvas.height = Math.max(300, Math.floor(rect.height));
       if (player) {
         player.resize(canvas.width, canvas.height);
-        const fitZoom = Math.min(canvas.width / 880, canvas.height / 1320);
-        currentZoom = Math.max(0.35, Math.min(1.1, fitZoom));
+        const fitZoom = Math.min(canvas.width / 880, canvas.height / 1180);
+        currentZoom = Math.max(0.32, Math.min(1.1, fitZoom));
         player.setZoom(currentZoom);
-        player.setOffset(0, 24);
+        player.setOffset(0, 0);
       }
     }
 
@@ -175,7 +187,6 @@
 
     async function loadCharacter(which) {
       if (!player) return;
-      currentChar = which;
       btnMochi.classList.toggle('active', which === 'mochi');
       btnMochiAi.classList.toggle('active', which === 'mochi-ai');
       await player.loadBundle(which === 'mochi-ai' ? './mochi-ai.naht' : './mochi.naht');
@@ -191,7 +202,6 @@
     btnGizmos.addEventListener('click', () => {
       showGizmos = !showGizmos;
       btnGizmos.classList.toggle('active', showGizmos);
-      btnGizmos.textContent = showGizmos ? 'Hide Skeleton' : 'Show Skeleton';
     });
 
     canvas.addEventListener('pointerdown', (e) => {
@@ -236,7 +246,7 @@
     async function boot() {
       resize();
       player = await NahtaniPlayer.create(canvas);
-      player.setBgColor(0.043, 0.055, 0.078, 1.0);
+      player.setBgColor(0.055, 0.063, 0.090, 1.0);
       await loadCharacter('mochi');
 
       let last = performance.now();
