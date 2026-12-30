@@ -222,7 +222,7 @@
 
       for (let i = 0; i < count; i++) {
         const o = i * PROPS_STRIDE;
-        const id = u32[o] >>> 0;
+        const id = props[o] | 0;
         const length = props[o + 1];
         const localAngle = props[o + 3];
         const flags = u32[o + 23];
