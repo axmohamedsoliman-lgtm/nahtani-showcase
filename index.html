@@ -73,6 +73,16 @@
       border-color: var(--accent);
       color: var(--accent);
     }
+    button.danger {
+      background: rgba(240, 71, 71, 0.14);
+      border-color: #f04747;
+      color: #ff6666;
+    }
+    button.danger:hover {
+      background: rgba(240, 71, 71, 0.22);
+      border-color: #ff6666;
+      color: #ff8080;
+    }
     .stage-wrap {
       position: relative;
       width: 100%;
@@ -116,14 +126,11 @@
 </head>
 <body>
   <div class="topbar">
-    <button id="btn-mochi" class="active">Mochi</button>
-    <button id="btn-mochi-ai">Mochi AI</button>
-    <div class="sep"></div>
     <button id="btn-hi" class="active">Wave "Hi!"</button>
     <button id="btn-idle">Idle</button>
     <button id="btn-test">Test Mode</button>
     <div class="sep"></div>
-    <button id="btn-gizmos">Skeleton</button>
+    <button id="btn-gizmos" class="danger">Hide Skeleton</button>
   </div>
 
   <div class="stage-wrap">
@@ -145,15 +152,13 @@
 
     const canvas = document.getElementById('stage');
     const wrap = canvas.parentElement;
-    const btnMochi = document.getElementById('btn-mochi');
-    const btnMochiAi = document.getElementById('btn-mochi-ai');
     const btnHi = document.getElementById('btn-hi');
     const btnIdle = document.getElementById('btn-idle');
     const btnTest = document.getElementById('btn-test');
     const btnGizmos = document.getElementById('btn-gizmos');
     const zoomLabel = document.getElementById('zoom-label');
 
-    let showGizmos = false;
+    let showGizmos = true;
     let player = null;
     let mode = 'hi'; // 'hi' | 'idle' | 'test'
     let hiElapsedMs = 0;
@@ -391,11 +396,9 @@
       updateModeButtons();
     }
 
-    async function loadCharacter(which) {
+    async function loadCharacter() {
       if (!player) return;
-      btnMochi.classList.toggle('active', which === 'mochi');
-      btnMochiAi.classList.toggle('active', which === 'mochi-ai');
-      await player.loadBundle(which === 'mochi-ai' ? './mochi-ai.naht' : './mochi.naht');
+      await player.loadBundle('./mochi.naht');
       await player.loadAnimations('./mochi.nahta');
       const eng = player.getRawEngine();
       eng.set_runtime_mode?.(true);
@@ -406,14 +409,18 @@
       playHi();
     }
 
-    btnMochi.addEventListener('click', () => loadCharacter('mochi'));
-    btnMochiAi.addEventListener('click', () => loadCharacter('mochi-ai'));
+    function syncSkeletonButton() {
+      btnGizmos.classList.toggle('danger', showGizmos);
+      btnGizmos.textContent = showGizmos ? 'Hide Skeleton' : 'Show Skeleton';
+    }
+    syncSkeletonButton();
+
     btnHi.addEventListener('click', playHi);
     btnIdle.addEventListener('click', playIdle);
     btnTest.addEventListener('click', enterTestMode);
     btnGizmos.addEventListener('click', () => {
       showGizmos = !showGizmos;
-      btnGizmos.classList.toggle('active', showGizmos);
+      syncSkeletonButton();
     });
 
     document.getElementById('btn-zoom-in').addEventListener('click', () => {
@@ -601,7 +608,7 @@
       resize();
       player = await NahtaniPlayer.create(canvas);
       player.setBgColor(0.055, 0.063, 0.090, 1.0);
-      await loadCharacter('mochi');
+      await loadCharacter();
 
       let last = performance.now();
       function frame(now) {
